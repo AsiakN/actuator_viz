@@ -348,20 +348,21 @@ def create_effectiveness_heatmap(
 
 def create_control_authority_chart(controllability_result: dict) -> go.Figure:
     """
-    Create bar chart showing control authority (singular values) per axis.
+    Create bar chart showing control authority (singular values) per control direction.
 
     Args:
         controllability_result: Dict from analyze_controllability() containing
-            singular_values, rank, controllable, condition_number
+            singular_values, direction_names, rank, controllable, condition_number
 
     Returns:
         Plotly Figure object
     """
-    singular_values = controllability_result["singular_values"]
-    axis_names = ["Roll", "Pitch", "Yaw", "Fx", "Fy", "Fz"]
-
-    # Only show first 6 singular values
-    sv = singular_values[:6]
+    # Singular values are sorted by size, so each bar is named after its own
+    # direction. Directions no actuator reaches are shown as zero.
+    sv = list(controllability_result["singular_values"][:6])
+    sv += [0.0] * (6 - len(sv))
+    names = controllability_result.get("direction_names") or ["Direction"] * 6
+    axis_names = [f"{i}. {name}" for i, name in enumerate(names, start=1)]
     max_sv = sv[0] if len(sv) > 0 else 1
 
     # Color by strength relative to max
@@ -380,7 +381,7 @@ def create_control_authority_chart(controllability_result: dict) -> go.Figure:
     # Horizontal bar chart
     fig.add_trace(
         go.Bar(
-            y=axis_names[: len(sv)],
+            y=axis_names,
             x=sv,
             orientation="h",
             marker_color=colors,
@@ -420,7 +421,7 @@ def create_control_authority_chart(controllability_result: dict) -> go.Figure:
             xanchor="center",
         ),
         xaxis_title="Singular Value",
-        yaxis_title="DOF",
+        yaxis_title="Control direction",
         showlegend=False,
         height=400,
         xaxis=dict(range=[0, max_sv * 1.2]),

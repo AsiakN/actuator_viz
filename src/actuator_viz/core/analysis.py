@@ -46,13 +46,19 @@ def analyze_controllability(
     rank = int(np.sum(S > tolerance))
 
     # Identify weak axes
-    dof_names = get_dof_names()
-    weak_axes = []
     threshold = threshold_ratio * S[0] if S[0] > 0 else 0
 
-    for i, sv in enumerate(S[:6]):
-        if sv < threshold:
-            weak_axes.append(f"{dof_names[i]} (σ={sv:.4f})")
+    # S is sorted by size, so its position says nothing about which DOF it is.
+    # The matching column of U does. With fewer than 6 actuators, the columns
+    # beyond S are directions no actuator reaches.
+    strengths = np.zeros(U.shape[1])
+    strengths[: len(S)] = S
+    direction_names = [_describe_direction(column) for column in U.T]
+    weak_axes = [
+        f"{name} (σ={sv:.4f})"
+        for name, sv in zip(direction_names, strengths, strict=True)
+        if sv < threshold
+    ]
 
     # Condition number (lower is better)
     # High condition number means control authority is very uneven
@@ -67,9 +73,17 @@ def analyze_controllability(
         singular_values=S,
         condition_number=condition_number,
         weak_axes=weak_axes,
+        direction_names=direction_names,
         effectiveness_matrix=effectiveness,
         U=U,
     )
+
+
+def _describe_direction(direction: np.ndarray) -> str:
+    """Name the DOFs that dominate a direction, e.g. "Roll" or "Roll+Fy" if coupled."""
+    size = np.abs(direction)
+    names = [n for n, s in zip(get_dof_names(), size, strict=True) if s >= 0.5 * size.max()]
+    return "+".join(names)
 
 
 def analyze_config(config: ActuatorConfig) -> AnalysisResult:

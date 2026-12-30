@@ -305,6 +305,7 @@ class AnalysisResult:
         singular_values: SVD singular values (control authority per axis)
         condition_number: Ratio of max/min singular values
         weak_axes: List of axes with low control authority
+        direction_names: DOFs each control direction (column of U) acts on, strongest first
         effectiveness_matrix: The 6xN effectiveness matrix
         U: Left singular vectors from SVD
         issues: List of detected configuration issues
@@ -315,6 +316,7 @@ class AnalysisResult:
     singular_values: np.ndarray
     condition_number: float
     weak_axes: list[str] = field(default_factory=list)
+    direction_names: list[str] = field(default_factory=list)
     effectiveness_matrix: np.ndarray | None = None
     U: np.ndarray | None = None
     issues: list[str] = field(default_factory=list)
@@ -327,5 +329,6 @@ class AnalysisResult:
             "singular_values": self.singular_values.tolist(),
             "condition_number": self.condition_number,
             "weak_axes": self.weak_axes,
+            "direction_names": self.direction_names,
             "issues": self.issues,
         }
