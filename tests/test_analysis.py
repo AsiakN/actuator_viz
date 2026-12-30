@@ -10,6 +10,7 @@ from actuator_viz import (
     ActuatorConfig,
     analyze,
     analyze_config,
+    analyze_controllability,
     compute_control_authority,
     compute_effectiveness_matrix,
     detect_issues,
@@ -81,3 +82,36 @@ def test_analyze_is_alias_for_analyze_config(three_axis_forces):
     b = analyze_config(three_axis_forces)
     assert a.rank == b.rank
     assert a.controllable == b.controllable
+
+
+@pytest.mark.parametrize("weak", range(6))
+def test_weak_axis_is_named_correctly(weak):
+    # Every DOF has its own strength; only one is weak. Order must not matter.
+    names = ["Roll", "Pitch", "Yaw", "Fx", "Fy", "Fz"]
+    strengths = np.array([1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+    strengths[weak] = 0.01
+    result = analyze_controllability(np.diag(strengths))
+    assert [w.split(" ")[0] for w in result.weak_axes] == [names[weak]]
+
+
+def test_coupled_weak_direction_names_both_axes():
+    # Roll and Fy are strong together and weak against each other.
+    e = np.diag([1.0, 1.0, 1.0, 1.0, 1.0, 1.0])
+    e[np.ix_([0, 4], [0, 4])] = [[1.0, 0.99], [0.99, 1.0]]
+    result = analyze_controllability(e)
+    assert [w.split(" ")[0] for w in result.weak_axes] == ["Roll+Fy"]
+
+
+def test_axes_out_of_reach_are_weak_with_few_actuators(three_axis_forces):
+    result = analyze(three_axis_forces)
+    assert {w.split(" ")[0] for w in result.weak_axes} == {"Roll", "Pitch", "Yaw"}
+
+
+def test_authority_chart_names_bars_by_direction():
+    pytest.importorskip("plotly")
+    from actuator_viz.visualizers import create_control_authority_chart
+
+    result = analyze_controllability(np.diag([0.01, 2.0, 3.0, 4.0, 5.0, 6.0]))
+    bar = create_control_authority_chart(result.to_dict()).data[0]
+    assert list(bar.y) == ["1. Fz", "2. Fy", "3. Fx", "4. Yaw", "5. Pitch", "6. Roll"]
+    assert bar.x[-1] == pytest.approx(0.01)
